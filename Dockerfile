@@ -19,7 +19,7 @@ RUN set -eux; \
     npm run js:minifygovuk-frontend
 
 # STAGE 2: The actual WordPress container
-FROM wordpress:7.1-php8.3-apache
+FROM wordpress:7.2.0-php8.3-apache
 
 COPY docker/php.ini /usr/local/etc/php/conf.d/custom-php.ini
 
