@@ -205,19 +205,44 @@ class GCA_Sync_Users {
         // employee_key meta (created before this sync was deployed).
         $api_users  = []; // EmployeeKey (string) => record
         $api_emails = []; // normalised email     => true
+        $ignored    = 0;  // records dropped before the upsert loop
         foreach ( $staff as $record ) {
             $email        = strtolower( trim( $record['Email'] ?? '' ) );
             $employee_key = trim( (string) ( $record['EmployeeKey'] ?? '' ) );
 
+            // Records that cannot be synced are logged so they can be traced:
+            // these staff get no WordPress account and cannot sign in.
             if ( '' === $email ) {
+                $log( sprintf(
+                    'Ignored record with no email (EmployeeKey: %s, name: %s).',
+                    '' !== $employee_key ? $employee_key : 'none',
+                    trim( (string) ( $record['EmployeeName'] ?? '' ) )
+                ) );
+                $ignored++;
                 continue;
             }
 
             if ( '' !== $employee_key ) {
+                if ( isset( $api_users[ $employee_key ] ) ) {
+                    $log( sprintf(
+                        'Duplicate EmployeeKey %s: record for %s replaced by record for %s.',
+                        $employee_key,
+                        strtolower( trim( $api_users[ $employee_key ]['Email'] ?? '' ) ),
+                        $email
+                    ) );
+                    $ignored++;
+                }
                 $api_users[ $employee_key ] = $record;
+            } else {
+                $log( sprintf( 'Ignored record with no EmployeeKey: %s.', $email ) );
+                $ignored++;
             }
 
             $api_emails[ $email ] = true;
+        }
+
+        if ( $ignored > 0 ) {
+            $log( sprintf( '%d of %d API records were not synced (see lines above).', $ignored, count( $staff ) ) );
         }
 
         // --- Upsert: create or update each API user in WordPress ---
